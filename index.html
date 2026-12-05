@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mémo">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Mémo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Mémo : carnet de mots partagé. Blanc et bleu nuit, une seule touche de rose pour les moments forts. */
+:root{color-scheme:light;--bg:#fff;--ink:#13235B;--blue:#2F5BD3;--soft:#F2F6FE;--line:#D6E0F5;--mute:#5F6F9C;--pink:#E8508A;--pinkSoft:#FDE7F0;--ok:#1F8A5B;--bad:#C2413B}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.serif{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 18px calc(96px + env(safe-area-inset-bottom))}
+.hide{display:none!important}
+.btn{min-height:50px;padding:10px 18px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-weight:600;cursor:pointer;width:100%}
+.btn.pink{background:var(--pink)}.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.btn:disabled{opacity:.5}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visible,.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input[type=text],textarea{width:100%;min-height:48px;font-size:16px;padding:11px 13px;border-radius:10px;border:1px solid #C3D0EE;background:#fff}
+textarea{min-height:90px;resize:vertical}
+label.f{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
+.mute{color:var(--mute)}
+.err{color:var(--bad);font-size:14px;font-weight:600;min-height:20px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;min-height:38px;padding:4px 14px;border-radius:99px;border:1px solid var(--blue);color:var(--blue);background:#fff;font-size:14px;cursor:pointer;margin:0 6px 8px 0}
+.chip[aria-pressed=true]{background:var(--blue);color:#fff}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- EN-TÊTE -->
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.logo{font:400 28px/1 "Young Serif",Georgia,serif;color:var(--ink)}.logo i{color:var(--pink);font-style:normal}
+.logo small{display:block;font:500 13px "DM Sans";color:var(--blue);margin-top:3px;letter-spacing:.02em}
+.av{width:42px;height:42px;border-radius:50%;background:var(--ink);color:#fff;border:0;font-weight:700;font-size:17px;cursor:pointer}
+.demo{background:var(--pinkSoft);color:#8A2350;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+</style>
+<header class="top"><div class="logo">Mém<i>o</i><small>mes mots</small></div><button class="av hide" id="avatar" aria-label="Mon profil et mes amis"></button></header>
+<div class="demo hide" id="demoBanner">Mode démo : les mots restent sur ce téléphone, avec une amie fictive pour essayer. Branche Firebase pour partager pour de vrai.</div>
+
+<!-- CHARGEMENT -->
+<section id="boot"><p class="mute" style="text-align:center;margin-top:30vh">Ouverture de ton carnet…</p></section>
+
+<!-- BIENVENUE -->
+<style>
+.hero{text-align:center;padding:10px 0 18px}
+.hero .big{font:400 clamp(36px,11vw,52px)/1.05 "Young Serif",Georgia,serif;color:var(--ink)}
+.hero .def{max-width:340px;margin:10px auto 0;color:var(--mute)}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg2 button{min-height:42px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--mute);cursor:pointer}
+.seg2 button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(19,35,91,.12)}
+</style>
+<section id="welcome" class="hide">
+  <div class="hero"><div class="big">éphémère</div><p class="def">Un mot découvert, une définition simple, envoyés à tes amis. Tu apprends, et tu apprends aux autres.</p></div>
+  <div class="seg2" role="tablist"><button id="wNew" aria-pressed="true">Créer mon compte</button><button id="wOld" aria-pressed="false">J'ai déjà un compte</button></div>
+  <form id="signupForm" class="card" autocomplete="off">
+    <label class="f" for="suPseudo" style="margin-top:0">Ton pseudo</label>
+    <input type="text" id="suPseudo" maxlength="20" placeholder="Milla" autocapitalize="words">
+    <p class="mute" style="font-size:13px;margin:6px 0 0">3 à 20 caractères : lettres, chiffres, point, tiret. Si ton prénom est déjà pris, choisis une variante, par exemple Millazph.</p>
+    <div class="err" id="suErr"></div>
+    <button class="btn" id="suGo">Créer mon compte</button>
+  </form>
+  <form id="signinForm" class="card hide" autocomplete="off">
+    <label class="f" for="siPseudo" style="margin-top:0">Ton pseudo</label>
+    <input type="text" id="siPseudo" maxlength="20" autocapitalize="none">
+    <label class="f" for="siCode">Ton code de récupération</label>
+    <input type="text" id="siCode" maxlength="60" placeholder="lune-velours-orage-82" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div class="err" id="siErr"></div>
+    <button class="btn" id="siGo">Retrouver mon carnet</button>
+  </form>
+</section>
+
+<!-- CODE DE RÉCUPÉRATION -->
+<style>.rcode{font:400 clamp(22px,7vw,30px)/1.2 "Young Serif",Georgia,serif;text-align:center;color:var(--ink);background:#fff;border:2px dashed var(--pink);border-radius:14px;padding:16px;margin:14px 0;overflow-wrap:anywhere}</style>
+<section id="codeShow" class="hide">
+  <div class="card">
+    <h2 style="font-size:24px">Note ce code</h2>
+    <p class="mute" style="margin:8px 0 0">C'est la seule façon de retrouver ton carnet si tu changes de téléphone. Garde-le dans tes notes ou en capture d'écran.</p>
+    <div class="rcode" id="rcode"></div>
+    <button class="btn ghost" id="copyCode" style="margin-bottom:10px">Copier le code</button>
+    <button class="btn pink" id="codeOk">Je l'ai noté</button>
+  </div>
+</section>
+
+<!-- REÇUS -->
+<style>
+.wcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(19,35,91,.05)}
+.wcard.new{border-color:var(--pink)}
+.from{font-size:13px;color:var(--blue);margin-bottom:4px}
+.word{font:400 30px/1.1 "Young Serif",Georgia,serif;color:var(--ink);margin:0 0 6px;overflow-wrap:anywhere}
+.wdef{margin:0 0 6px;color:#2C3B6B}
+.src{font-size:13px;color:var(--mute);font-style:italic;margin:0 0 4px}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.acts .btn{flex:1;min-height:44px;width:auto}
+.have{display:inline-flex;align-items:center;gap:6px;color:var(--pink);font-weight:600;font-size:14px}
+.empty{text-align:center;padding:40px 10px;color:var(--mute)}
+.empty .serif{font-size:22px;color:var(--ink);margin-bottom:6px}
+</style>
+<section id="inbox" class="hide">
+  <h1 style="font-size:24px;margin-bottom:14px">Reçus</h1>
+  <div id="inboxList"></div>
+</section>
+
+<!-- AJOUTER -->
+<section id="add" class="hide">
+  <h1 style="font-size:24px;margin-bottom:4px">Ajouter un mot</h1>
+  <form id="addForm" autocomplete="off">
+    <label class="f" for="aWord">Le mot</label>
+    <input type="text" id="aWord" maxlength="40" placeholder="éphémère" autocapitalize="none" style="font:400 22px 'Young Serif',Georgia,serif">
+    <label class="f" for="aDef">Ta définition simple</label>
+    <textarea id="aDef" maxlength="300" placeholder="Qui ne dure pas longtemps."></textarea>
+    <label class="f" for="aSrc">Où tu l'as trouvé (facultatif)</label>
+    <input type="text" id="aSrc" maxlength="80" placeholder="Dans un livre, une chanson…">
+    <label class="f">Envoyer à</label>
+    <div id="aTo"></div>
+    <div class="err" id="aErr"></div>
+    <button class="btn" id="aGo">Partager le mot</button>
+  </form>
+</section>
+
+<!-- INVENTAIRE -->
+<style>
+.irow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.irow b{font:400 19px "Young Serif",Georgia,serif;color:var(--ink);overflow-wrap:anywhere}
+.irow span{font-size:13px;color:var(--blue);text-align:right;flex:none;max-width:55%}
+.irow span.p{color:var(--pink)}
+</style>
+<section id="inv" class="hide">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><h1 style="font-size:24px">Mon inventaire</h1><span class="mute" id="invCount"></span></div>
+  <input type="text" id="invSearch" placeholder="Rechercher un mot…" aria-label="Rechercher un mot" style="margin-bottom:10px">
+  <div id="invFilter"><button class="chip" data-f="all" aria-pressed="true">Tous</button><button class="chip" data-f="shared" aria-pressed="false">Partagés</button><button class="chip" data-f="learned" aria-pressed="false">Appris</button></div>
+  <div id="invList"></div>
+</section>
+
+<!-- QUIZ -->
+<style>
+.qbox{text-align:center;padding:8px 0}
+.qask{font-size:14px;color:var(--mute);margin-bottom:6px}
+.qprompt{font-size:19px;margin:0 0 18px;color:var(--ink)}
+.qprompt.w{font:400 34px/1.1 "Young Serif",Georgia,serif}
+.qopts{display:grid;gap:10px}
+.qopts button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:16px;cursor:pointer;padding:10px 14px;text-align:left}
+.qopts button.w{font:400 20px "Young Serif",Georgia,serif;text-align:center}
+.qopts button.good{background:#E3F5EC;border-color:var(--ok);color:#0F5135}
+.qopts button.wrong{background:#FBE7E6;border-color:var(--bad);color:#7A1F1B}
+.qscore{display:flex;justify-content:center;gap:18px;margin:16px 0 4px;color:var(--mute);font-size:14px}.qscore b{color:var(--pink)}
+</style>
+<section id="quiz" class="hide">
+  <h1 style="font-size:24px;margin-bottom:14px">Quiz</h1>
+  <div id="quizBox"></div>
+</section>
+
+<!-- DÉTAIL D'UN MOT -->
+<style>
+.back{background:none;border:0;color:var(--blue);font-weight:600;cursor:pointer;padding:8px 0;margin-bottom:8px;font-size:15px}
+.dword{font:400 clamp(34px,10vw,46px)/1.05 "Young Serif",Georgia,serif;margin:0 0 10px;overflow-wrap:anywhere}
+.stat{background:var(--pinkSoft);color:#8A2350;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:15px}
+.stat b{font-weight:700}
+.com{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px;overflow-wrap:anywhere}
+.com .who{color:var(--blue);font-weight:600}.com .when{color:var(--mute);font-size:12px;margin-left:6px}
+.cform{display:flex;gap:8px;margin-top:10px}.cform input{flex:1}.cform .btn{width:auto;min-height:48px}
+.danger{background:none;border:0;color:var(--bad);font-weight:600;cursor:pointer;padding:12px 0;font-size:14px}
+</style>
+<section id="detail" class="hide">
+  <button class="back" id="dBack">← Retour</button>
+  <div id="dBody"></div>
+  <h2 style="font-size:20px;margin-top:22px">Commentaires</h2>
+  <div id="dComments"></div>
+  <form class="cform" id="cForm" autocomplete="off"><input type="text" id="cText" maxlength="300" placeholder="Laisser un commentaire…" aria-label="Commentaire"><button class="btn" id="cGo">Envoyer</button></form>
+  <div class="err" id="cErr"></div>
+  <button class="btn ghost" id="dShare" style="margin-top:18px">Partager en image</button>
+  <div style="text-align:center"><button class="danger" id="dDanger"></button></div>
+</section>
+
+<!-- PROFIL ET AMIS -->
+<style>
+.frow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.frow b{font-weight:600}.frow button{background:none;border:0;color:var(--mute);cursor:pointer;font-size:13px;padding:8px}
+.link{font-size:13px;color:var(--blue);overflow-wrap:anywhere;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}
+</style>
+<section id="me" class="hide">
+  <button class="back" id="meBack">← Retour</button>
+  <h1 style="font-size:28px" id="meName"></h1>
+  <div class="card" style="margin-top:14px">
+    <h2 style="font-size:20px">Inviter des amis</h2>
+    <p class="mute" style="margin:6px 0 0;font-size:14px">Envoie ce lien : en l'ouvrant, ton ami crée son compte et vous êtes amis automatiquement.</p>
+    <div class="link" id="inviteLink"></div>
+    <button class="btn pink" id="inviteBtn">Partager mon lien</button>
+  </div>
+  <div class="card">
+    <h2 style="font-size:20px">Ajouter par pseudo</h2>
+    <form class="cform" id="addFriendForm" autocomplete="off"><input type="text" id="fPseudo" maxlength="20" placeholder="Pseudo de ton ami" autocapitalize="none" aria-label="Pseudo de ton ami"><button class="btn">Ajouter</button></form>
+    <div class="err" id="fErr"></div>
+  </div>
+  <h2 style="font-size:20px;margin-top:20px">Mes amis <span class="mute" id="fCount" style="font:400 15px 'DM Sans'"></span></h2>
+  <div id="friendList"></div>
+  <div class="card" style="margin-top:20px">
+    <h2 style="font-size:20px">Mon code de récupération</h2>
+    <p class="mute" style="font-size:14px;margin:6px 0 10px" id="meCodeTxt"></p>
+    <button class="btn ghost" id="showCode">Afficher mon code</button>
+  </div>
+  <div style="text-align:center"><button class="danger" id="logout">Me déconnecter</button></div>
+</section>
+
+<!-- BARRE D'ONGLETS ET MESSAGES -->
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tab{background:none;border:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;position:relative}
+.tab svg{width:24px;height:24px}
+.tab[aria-current=true]{color:var(--blue);font-weight:600}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--pink);color:#fff;border-radius:99px;font-size:11px;font-weight:700;min-width:18px;height:18px;line-height:18px;padding:0 5px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);z-index:9;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+</style>
+<nav class="tabs hide" id="tabs">
+  <button class="tab" data-tab="inbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>Reçus<span class="badge hide" id="badge"></span></button>
+  <button class="tab" data-tab="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>Ajouter</button>
+  <button class="tab" data-tab="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>Inventaire</button>
+  <button class="tab" data-tab="quiz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5"/><path d="M12 17h.01"/></svg>Quiz</button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script src="firebase-config.js"></script>
+<script src="firebase.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DB=window.MemoDB;
+const BASE=location.origin+location.pathname;
+const CODEWORDS='lune soleil velours pomme orage plume brume etoile riviere jardin miel nuage sable foret perle cerise bougie violon voile marelle ruban corail lavande ocean volcan neige tilleul moulin colibri renard hibou lynx loutre mesange abeille cactus olive figue vanille cannelle menthe ardoise cristal opale saphir granit ivoire satin coton lin osier tambour harpe flute guitare piano cloche lanterne phare boussole carte atlas sentier colline vallon prairie falaise lagune glacier comete planete galaxie aurore crepuscule zephyr tornade averse rosee givre ecume vague maree dune oasis cascade source fontaine pont tour donjon chateau cabane grenier balcon fenetre miroir tapis coussin plaid tasse theiere biscuit tartine brioche crepe gaufre caramel praline nougat sorbet melon prune kiwi mangue papaye citron orange banane'.split(' ');
+const genCode=()=>{const r=n=>Math.floor((crypto.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Math.random()*4294967296)%n);return [CODEWORDS[r(CODEWORDS.length)],CODEWORDS[r(CODEWORDS.length)],CODEWORDS[r(CODEWORDS.length)],String(10+r(90))].join('-')};
+const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'à l\'instant';if(s<3600)return 'il y a '+Math.floor(s/60)+' min';if(s<86400)return 'il y a '+Math.floor(s/3600)+' h';if(s<172800)return 'hier';return new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const sortFr=(a,b)=>a.word.localeCompare(b.word,'fr',{sensitivity:'base'});
+
+let me=null, friends=[], inbox=[], mine=[], inventory=[], tab='inbox', detail=null, unsub=[], signingUp=false, invFilter='all';
+
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+function errMsg(e){const c=(e&&e.code)||'';
+  if(c==='permission-denied')return 'La base de données a refusé l\'action. Vérifie les règles Firebase.';
+  if(c==='unavailable'||c==='auth/network-request-failed'||c==='network')return 'Pas de connexion internet.';
+  return 'Oups, ça n\'a pas marché. Réessaie.'}
+DB.setErrorHandler(e=>{console.warn(e);toast(errMsg(e))});
+
+// écrans
+const SCREENS=['boot','welcome','codeShow','inbox','add','inv','quiz','detail','me'];
+function show(id){for(const s of SCREENS)$(s).classList.toggle('hide',s!==id);
+  const inApp=['inbox','add','inv','quiz','detail','me'].includes(id);
+  $('tabs').classList.toggle('hide',!inApp);$('avatar').classList.toggle('hide',!inApp);
+  for(const b of document.querySelectorAll('.tab'))b.setAttribute('aria-current',b.dataset.tab===tab&&['inbox','add','inv','quiz'].includes(id));
+  window.scrollTo(0,0)}
+function go(t){tab=t;detail=null;stopComments();render()}
+for(const b of document.querySelectorAll('.tab'))b.onclick=()=>go(b.dataset.tab);
+
+// données de l'inventaire : mes mots partagés + mots appris
+const learnedIds=()=>new Set(inventory.map(x=>x.id));
+function invItems(){
+  const a=mine.map(w=>({type:'shared',id:w.id,word:w.word,def:w.def,source:w.source,n:Object.keys(w.learners||{}).length,w}));
+  const b=inventory.map(x=>({type:'learned',id:x.id,word:x.word,def:x.def,source:x.source,from:x.fromPseudo,fromUid:x.fromUid,x}));
+  return [...a,...b]}
+
+function render(){
+  if(!me)return;
+  $('avatar').textContent=(me.pseudo||'?').trim()[0].toUpperCase();
+  updateBadge();
+  if(detail)return renderDetail();
+  if(tab==='me')return renderMe();
+  if(tab==='inbox')renderInbox();else if(tab==='add')renderAdd();else if(tab==='inv')renderInv();else if(tab==='quiz')renderQuiz(false);
+  show(tab)}
+
+// --- Reçus
+function seenKey(){return 'memo-seen-'+me.uid}
+function updateBadge(){const seen=+store.get(seenKey())||0,have=learnedIds();const n=inbox.filter(w=>w.createdAt>seen&&!have.has(w.id)).length;
+  $('badge').textContent=n;$('badge').classList.toggle('hide',!n||tab==='inbox')}
+function renderInbox(){
+  const seen=+store.get(seenKey())||0,have=learnedIds(),list=inbox.slice().sort((a,b)=>b.createdAt-a.createdAt);
+  $('inboxList').innerHTML=list.length?list.map(w=>`<article class="wcard ${w.createdAt>seen&&!have.has(w.id)?'new':''}">
+    <div class="from">${esc(w.authorPseudo)} t'a envoyé un mot · ${ago(w.createdAt)}</div>
+    <p class="word">${esc(w.word)}</p><p class="wdef">${esc(w.def)}</p>${w.source?`<p class="src">« ${esc(w.source)} »</p>`:''}
+    <div class="acts">${have.has(w.id)?'<span class="have">✓ Dans ton inventaire</span>':`<button class="btn pink" data-learn="${esc(w.id)}">Je l'ai appris !</button>`}<button class="btn ghost" data-open="${esc(w.id)}" style="max-width:160px">Commenter</button></div></article>`).join('')
+    :`<div class="empty"><div class="serif">Pas encore de mot reçu</div>Invite tes amis depuis ton profil (le rond en haut à droite) : leurs mots arriveront ici.</div>`;
+  setTimeout(()=>{store.set(seenKey(),Date.now());updateBadge()},1500)}
+$('inboxList').onclick=async e=>{const l=e.target.closest('[data-learn]'),o=e.target.closest('[data-open]');
+  if(l){const w=inbox.find(x=>x.id===l.dataset.learn);if(!w)return;l.disabled=true;try{await DB.learn(me,w);toast('« '+w.word+' » ajouté à ton inventaire')}catch(err){l.disabled=false;toast(errMsg(err))}}
+  if(o){const w=inbox.find(x=>x.id===o.dataset.open);if(w)openDetail({kind:'inbox',id:w.id})}};
+
+// --- Ajouter
+let toSel=null;
+function renderAdd(){
+  if(!friends.length){$('aTo').innerHTML='<p class="mute" style="font-size:14px;margin:0">Tu n\'as pas encore d\'amis. <button type="button" class="chip" id="goMe" style="margin:6px 0 0">Inviter des amis</button></p>';$('goMe').onclick=()=>go('me');return}
+  const all=!toSel;
+  $('aTo').innerHTML=`<button type="button" class="chip" data-to="*" aria-pressed="${all}">Tous mes amis</button>`+friends.slice().sort((a,b)=>a.pseudo.localeCompare(b.pseudo,'fr')).map(f=>`<button type="button" class="chip" data-to="${esc(f.uid)}" aria-pressed="${!all&&toSel.has(f.uid)}">${esc(f.pseudo)}</button>`).join('')}
+$('aTo').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b)return;const v=b.dataset.to;
+  if(v==='*')toSel=null;else{if(!toSel)toSel=new Set();toSel.has(v)?toSel.delete(v):toSel.add(v);if(!toSel.size)toSel=null}renderAdd()});
+$('addForm').onsubmit=async e=>{e.preventDefault();
+  const word=$('aWord').value.replace(/\s+/g,' ').trim(),def=$('aDef').value.trim(),source=$('aSrc').value.trim();
+  if(!word){$('aErr').textContent='Écris le mot.';return}
+  if(!def){$('aErr').textContent='Écris une définition simple, même courte.';return}
+  if(!friends.length){$('aErr').textContent='Ajoute d\'abord des amis pour leur envoyer tes mots.';return}
+  const rec=toSel?[...toSel].filter(u=>friends.some(f=>f.uid===u)):friends.map(f=>f.uid);
+  if(mine.some(w=>w.word.toLowerCase()===word.toLowerCase())){$('aErr').textContent='Tu as déjà partagé ce mot.';return}
+  $('aErr').textContent='';$('aGo').disabled=true;
+  try{await DB.sendWord(me,{word,def,source,recipients:rec});$('addForm').reset();toSel=null;renderAdd();toast('Mot envoyé à '+rec.length+' ami'+(rec.length>1?'s':''))}
+  catch(err){$('aErr').textContent=errMsg(err)}
+  $('aGo').disabled=false};
+for(const id of ['aWord','aDef'])$(id).addEventListener('input',()=>$('aErr').textContent='');
+
+// --- Inventaire
+function renderInv(){
+  const q=DB.norm($('invSearch').value),all=invItems();
+  const list=all.filter(x=>invFilter==='all'||x.type===invFilter).filter(x=>!q||DB.norm(x.word).includes(q)||DB.norm(x.def).includes(q)).sort(sortFr);
+  $('invCount').textContent=all.length+' mot'+(all.length>1?'s':'');
+  for(const b of $('invFilter').children)b.setAttribute('aria-pressed',b.dataset.f===invFilter);
+  $('invList').innerHTML=list.length?list.map(x=>`<button class="irow" data-k="${x.type}:${esc(x.id)}"><b>${esc(x.word)}</b>${x.type==='shared'?`<span class="${x.n?'p':''}">partagé · ${x.n?x.n+' l\''+(x.n>1?'ont':'a')+' appris':'personne encore'}</span>`:`<span>appris grâce à ${esc(x.from)}</span>`}</button>`).join('')
+    :all.length?'<div class="empty">Aucun mot ne correspond.</div>':'<div class="empty"><div class="serif">Ton carnet est vide</div>Ajoute un mot que tu as découvert, ou apprends ceux de tes amis.</div>'}
+$('invSearch').addEventListener('input',renderInv);
+$('invFilter').onclick=e=>{const b=e.target.closest('[data-f]');if(b){invFilter=b.dataset.f;renderInv()}};
+$('invList').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const [kind,id]=b.dataset.k.split(/:(.*)/s);openDetail({kind,id})};
+
+// --- Détail d'un mot
+let comUnsub=null,comments=[],comFail=false,dangerArm=false;
+function stopComments(){if(comUnsub){comUnsub();comUnsub=null}comments=[];comFail=false}
+function openDetail(d){detail=d;stopComments();$('cText').value='';$('cErr').textContent='';dangerArm=false;
+  comUnsub=DB.watchComments(d.id,c=>{comments=c;comFail=false;if(detail&&detail.id===d.id)renderDetail()},()=>{comFail=true;if(detail&&detail.id===d.id)renderDetail()});
+  renderDetail()}
+function detailWord(){const d=detail;
+  if(d.kind==='shared'){const w=mine.find(x=>x.id===d.id);return w&&{...w,mine:true}}
+  const w=inbox.find(x=>x.id===d.id),x=inventory.find(y=>y.id===d.id);
+  if(w)return {...w,learned:!!x};if(x)return {id:x.id,word:x.word,def:x.def,source:x.source,authorPseudo:x.fromPseudo,author:x.fromUid,learned:true,gone:true};return null}
+function renderDetail(){
+  const w=detailWord();if(!w){detail=null;return render()}
+  const learners=Object.values(w.learners||{});
+  $('dBody').innerHTML=`<p class="from" style="font-size:14px">${w.mine?'Ton mot · partagé '+ago(w.createdAt):w.learned?'Appris grâce à '+esc(w.authorPseudo):'Envoyé par '+esc(w.authorPseudo)+' · '+ago(w.createdAt)}</p>
+    <h1 class="dword">${esc(w.word)}</h1><p class="wdef" style="font-size:18px">${esc(w.def)}</p>${w.source?`<p class="src" style="font-size:15px">« ${esc(w.source)} »</p>`:''}
+    ${w.mine?`<div class="stat">${learners.length?`<b>${learners.length} ami${learners.length>1?'s':''}</b> ${learners.length>1?'l\'ont':'l\'a'} appris grâce à toi : ${learners.map(esc).join(', ')}`:`Personne ne l'a encore appris. Envoyé à ${w.recipients.length} ami${w.recipients.length>1?'s':''}.`}</div>`:''}
+    ${!w.mine&&!w.learned?`<button class="btn pink" id="dLearn" style="margin-top:14px">Je l'ai appris !</button>`:''}`;
+  if($('dLearn'))$('dLearn').onclick=async()=>{$('dLearn').disabled=true;try{await DB.learn(me,w);toast('« '+w.word+' » ajouté à ton inventaire')}catch(e){toast(errMsg(e))}};
+  $('dComments').innerHTML=comFail?'<p class="mute" style="font-size:14px">Les commentaires ne sont plus disponibles : l\'auteur a supprimé ce mot.</p>'
+    :comments.length?comments.map(c=>`<div class="com"><span class="who">${esc(c.uid===me.uid?'Toi':c.pseudo)}</span><span class="when">${ago(c.at)}</span><div>${esc(c.text)}</div></div>`).join('')
+    :'<p class="mute" style="font-size:14px">Pas encore de commentaire.</p>';
+  $('cForm').classList.toggle('hide',comFail||!!w.gone);
+  $('dDanger').textContent=dangerArm?(w.mine?'Touche encore pour supprimer définitivement':'Touche encore pour retirer'):(w.mine?'Supprimer ce mot':w.learned?'Retirer de mon inventaire':'');
+  $('dDanger').classList.toggle('hide',!w.mine&&!w.learned);
+  show('detail')}
+$('dBack').onclick=()=>{detail=null;stopComments();render()};
+$('cForm').onsubmit=async e=>{e.preventDefault();const t=$('cText').value.trim();if(!t)return;const w=detailWord();if(!w)return;
+  $('cGo').disabled=true;try{await DB.addComment(me,w.id,t);$('cText').value='';$('cErr').textContent=''}catch(err){$('cErr').textContent=errMsg(err)}$('cGo').disabled=false};
+$('dDanger').onclick=async()=>{const w=detailWord();if(!w)return;
+  if(!dangerArm){dangerArm=true;renderDetail();setTimeout(()=>{if(dangerArm){dangerArm=false;detail&&renderDetail()}},3500);return}
+  dangerArm=false;try{if(w.mine){await DB.deleteWord(w.id);toast('Mot supprimé')}else{await DB.unlearn(me,w);toast('Retiré de ton inventaire')}detail=null;stopComments();render()}catch(e){toast(errMsg(e))}};
+$('dShare').onclick=()=>{const w=detailWord();if(w)shareImage(w)};
+
+// --- Carte image à partager
+async function shareImage(w){
+  try{await document.fonts.load('80px "Young Serif"');await document.fonts.load('40px "DM Sans"')}catch(e){}
+  const S=1080,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,S,S);g.fillStyle='#F2F6FE';g.fillRect(0,S-170,S,170);
+  g.fillStyle='#E8508A';g.fillRect(90,120,90,10);
+  g.fillStyle='#2F5BD3';g.font='600 36px "DM Sans",sans-serif';g.fillText('Un mot à partager',90,190);
+  let fs=150;g.font=fs+'px "Young Serif",Georgia,serif';while(g.measureText(w.word).width>S-180&&fs>60){fs-=6;g.font=fs+'px "Young Serif",Georgia,serif'}
+  g.fillStyle='#13235B';g.fillText(w.word,90,190+fs+40);
+  const wrap=(txt,x,y,max,lh,lines)=>{const words=txt.split(/\s+/);let line='',n=0;for(const wd of words){const t=line?line+' '+wd:wd;if(g.measureText(t).width>max&&line){g.fillText(line,x,y);y+=lh;line=wd;if(++n>=lines-1){break}}else line=t}
+    if(line){if(n>=lines-1&&words.join(' ').length>line.length){while(g.measureText(line+'…').width>max)line=line.slice(0,-1);line+='…'}g.fillText(line,x,y);y+=lh}return y};
+  g.font='46px "DM Sans",sans-serif';g.fillStyle='#2C3B6B';let y=wrap(w.def,90,190+fs+140,S-180,64,6);
+  if(w.source){g.font='italic 34px "DM Sans",sans-serif';g.fillStyle='#5F6F9C';wrap('« '+w.source+' »',90,y+20,S-180,48,2)}
+  g.fillStyle='#13235B';g.font='64px "Young Serif",Georgia,serif';g.fillText('Mémo',90,S-70);
+  g.fillStyle='#E8508A';g.font='600 34px "DM Sans",sans-serif';g.fillText('mes mots',300,S-72);
+  g.fillStyle='#5F6F9C';g.font='32px "DM Sans",sans-serif';const by='partagé par '+me.pseudo;g.fillText(by,S-90-g.measureText(by).width,S-72);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'memo-'+DB.norm(w.word)+'.png',{type:'image/png'});
+  const text='Un beau mot : « '+w.word+' ». Rejoins-moi sur Mémo : '+inviteLink();
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();toast('Image enregistrée : envoie-la sur WhatsApp')}
+
+// --- Quiz
+let Q=null,qGood=0,qTotal=0,qStreak=0;
+function renderQuiz(force){
+  const pool=invItems().filter((x,i,a)=>a.findIndex(y=>y.word.toLowerCase()===x.word.toLowerCase())===i);
+  if(pool.length<4){$('quizBox').innerHTML=`<div class="empty"><div class="serif">Encore ${4-pool.length} mot${4-pool.length>1?'s':''}</div>Il faut au moins 4 mots dans ton inventaire pour lancer le quiz.</div>`;Q=null;return}
+  if(!Q||force){const ans=pool[Math.floor(Math.random()*pool.length)],others=pool.filter(x=>x!==ans).sort(()=>Math.random()-.5).slice(0,3);
+    Q={ans,opts:[ans,...others].sort(()=>Math.random()-.5),mode:Math.random()<.6?'def':'word',picked:null}}
+  const byDef=Q.mode==='def';
+  $('quizBox').innerHTML=`<div class="qbox"><div class="qask">${byDef?'Quel mot correspond à cette définition ?':'Quelle est la bonne définition ?'}</div>
+    <p class="qprompt ${byDef?'':'w'}">${esc(byDef?Q.ans.def:Q.ans.word)}</p>
+    <div class="qopts">${Q.opts.map((o,i)=>{const cls=Q.picked==null?'':o===Q.ans?'good':i===Q.picked?'wrong':'';return `<button class="${byDef?'w':''} ${cls}" data-o="${i}" ${Q.picked!=null?'disabled':''}>${esc(byDef?o.word:o.def)}</button>`}).join('')}</div>
+    ${Q.picked!=null?`<p style="margin:14px 0 0;font-weight:600;color:${Q.opts[Q.picked]===Q.ans?'var(--ok)':'var(--bad)'}">${Q.opts[Q.picked]===Q.ans?'Bravo !':'C\'était « '+esc(Q.ans.word)+' »'}</p><button class="btn" id="qNext" style="margin-top:12px">Question suivante</button>`:''}
+    <div class="qscore"><span>Score <b>${qGood} / ${qTotal}</b></span><span>Série <b>${qStreak}</b></span></div></div>`;
+  if($('qNext'))$('qNext').onclick=()=>renderQuiz(true)}
+$('quizBox').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||!Q||Q.picked!=null)return;Q.picked=+b.dataset.o;qTotal++;if(Q.opts[Q.picked]===Q.ans){qGood++;qStreak++}else qStreak=0;renderQuiz(false)};
+
+// --- Profil et amis
+const inviteLink=()=>BASE+'?ami='+encodeURIComponent(DB.norm(me.pseudo));
+let unfArm=null;
+function renderMe(){
+  $('meName').textContent=me.pseudo;$('inviteLink').textContent=inviteLink();
+  $('fCount').textContent='('+friends.length+')';
+  $('friendList').innerHTML=friends.length?friends.slice().sort((a,b)=>a.pseudo.localeCompare(b.pseudo,'fr')).map(f=>`<div class="frow"><b>${esc(f.pseudo)}</b><button data-unf="${esc(f.uid)}">${unfArm===f.uid?'Touche encore pour retirer':'Retirer'}</button></div>`).join('')
+    :'<p class="mute" style="font-size:14px">Pas encore d\'amis : partage ton lien.</p>';
+  const code=store.get('memo-code-'+me.uid);
+  $('meCodeTxt').textContent=code?'Il te permet de retrouver ton carnet sur un autre téléphone.':'Ce téléphone ne connaît pas ton code. Tu l\'as noté à la création de ton compte.';
+  $('showCode').classList.toggle('hide',!code);$('showCode').textContent='Afficher mon code';
+  show('me')}
+$('avatar').onclick=()=>{detail=null;stopComments();tab='me';render()};
+$('meBack').onclick=()=>go('inbox');
+$('inviteBtn').onclick=async()=>{const text='Rejoins-moi sur Mémo pour partager nos plus beaux mots : '+inviteLink();
+  try{if(navigator.share){await navigator.share({title:'Mémo',text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text);toast('Lien copié : colle-le dans WhatsApp')}catch(e){toast('Copie le lien affiché au-dessus')}};
+$('addFriendForm').onsubmit=async e=>{e.preventDefault();const p=$('fPseudo').value.trim();if(!p)return;$('fErr').textContent='';
+  try{const uid=await DB.findByPseudo(p);if(!uid){$('fErr').textContent='Aucun compte avec ce pseudo.';return}if(uid===me.uid){$('fErr').textContent='C\'est ton propre pseudo.';return}
+    const added=await DB.addFriend(me.uid,uid);$('fPseudo').value='';toast(added?'Ami ajouté':'Vous êtes déjà amis')}catch(err){$('fErr').textContent=errMsg(err)}};
+$('friendList').onclick=async e=>{const b=e.target.closest('[data-unf]');if(!b)return;const u=b.dataset.unf;
+  if(unfArm!==u){unfArm=u;renderMe();setTimeout(()=>{if(unfArm===u){unfArm=null;tab==='me'&&!detail&&renderMe()}},3500);return}
+  unfArm=null;try{await DB.removeFriend(me.uid,u);toast('Ami retiré')}catch(err){toast(errMsg(err))}};
+$('showCode').onclick=()=>{const c=store.get('memo-code-'+me.uid);$('showCode').textContent=$('showCode').textContent==='Afficher mon code'?c:'Afficher mon code'};
+let outArm=false;$('logout').onclick=async()=>{if(!outArm){outArm=true;$('logout').textContent='Sans ton code, tu ne pourras pas revenir. Touche encore.';setTimeout(()=>{outArm=false;$('logout').textContent='Me déconnecter'},4000);return}
+  outArm=false;$('logout').textContent='Me déconnecter';await DB.signOut()};
+
+// --- Comptes
+const PSEUDO_RE=/^[\p{L}\p{N}._-]{3,20}$/u;
+$('wNew').onclick=()=>{$('wNew').setAttribute('aria-pressed','true');$('wOld').setAttribute('aria-pressed','false');$('signupForm').classList.remove('hide');$('signinForm').classList.add('hide')};
+$('wOld').onclick=()=>{$('wOld').setAttribute('aria-pressed','true');$('wNew').setAttribute('aria-pressed','false');$('signinForm').classList.remove('hide');$('signupForm').classList.add('hide')};
+$('signupForm').onsubmit=async e=>{e.preventDefault();const p=$('suPseudo').value.trim();
+  if(!PSEUDO_RE.test(p)||DB.norm(p).length<3){$('suErr').textContent='Choisis 3 à 20 caractères : lettres, chiffres, point ou tiret, sans espace.';return}
+  $('suErr').textContent='';$('suGo').disabled=true;signingUp=true;const code=genCode();
+  try{const u=await DB.signUp(p,code);store.set('memo-code-'+u.uid,code);me=u;$('rcode').textContent=code;show('codeShow')}
+  catch(err){signingUp=false;$('suErr').textContent=err&&err.code==='taken'?'« '+p+' » est déjà pris. Essaie une variante, par exemple '+p+'zph.':errMsg(err)}
+  $('suGo').disabled=false};
+$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('rcode').textContent);toast('Code copié')}catch(e){toast('Note-le à la main ou fais une capture d\'écran')}};
+$('codeOk').onclick=()=>{signingUp=false;start(me)};
+$('signinForm').onsubmit=async e=>{e.preventDefault();const p=$('siPseudo').value.trim(),c=$('siCode').value.trim().toLowerCase().replace(/\s+/g,'-');
+  if(!p||!c){$('siErr').textContent='Écris ton pseudo et ton code.';return}
+  $('siErr').textContent='';$('siGo').disabled=true;
+  store.set('memo-pending-code',c);
+  try{await DB.signIn(p,c)}catch(err){store.set('memo-pending-code','');$('siErr').textContent=err&&err.code==='network'?'Pas de connexion internet.':'Pseudo ou code incorrect.'}
+  $('siGo').disabled=false};
+
+// --- Démarrage
+const params=new URLSearchParams(location.search);
+if(params.get('ami')){store.set('memo-invite',params.get('ami'));history.replaceState(null,'',location.pathname)}
+async function handleInvite(){const p=store.get('memo-invite');if(!p||!me)return;store.set('memo-invite','');
+  try{const uid=await DB.findByPseudo(p);if(!uid||uid===me.uid)return;const prof=await DB.profile(uid);const added=await DB.addFriend(me.uid,uid);
+    if(added)toast('Tu es maintenant ami avec '+(prof?prof.pseudo:p))}catch(e){toast(errMsg(e))}}
+function stopAll(){for(const u of unsub)try{u()}catch(e){}unsub=[];stopComments()}
+function start(u){
+  me=u;stopAll();friends=[];inbox=[];mine=[];inventory=[];tab='inbox';detail=null;
+  const pc=store.get('memo-pending-code');if(pc){store.set('memo-code-'+u.uid,pc);store.set('memo-pending-code','')}
+  unsub.push(DB.watchFriends(u.uid,f=>{friends=f;render()}));
+  unsub.push(DB.watchInbox(u.uid,w=>{inbox=w;render()}));
+  unsub.push(DB.watchMine(u.uid,w=>{mine=w;render()}));
+  unsub.push(DB.watchInventory(u.uid,x=>{inventory=x;render()}));
+  render();handleInvite()}
+$('demoBanner').classList.toggle('hide',!DB.demo);
+DB.onAuth(u=>{
+  if(signingUp)return;
+  if(!u){stopAll();me=null;show('welcome');if(store.get('memo-invite')){$('suPseudo').focus()}return}
+  if(!u.pseudo){toast('Profil introuvable. Réessaie de te connecter.');DB.signOut();return}
+  if(me&&me.uid===u.uid)return;
+  start(u)});
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{});
+  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloaded&&!signingUp&&!document.querySelector('#addForm input:focus,#addForm textarea:focus')){reloaded=true;location.reload()}})}
+}
+</script>
+</body>
+</html>

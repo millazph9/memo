@@ -1,0 +1,78 @@
+rules_version = '2';
+// Règles de sécurité de Mémo : à coller dans Firebase > Firestore Database > Règles, puis « Publier ».
+// Chacun ne lit que ses mots, ceux qu'on lui a envoyés et ses amitiés, et ne modifie que ce qui lui appartient.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    // pseudo -> identifiant, pour vérifier qu'un pseudo est libre et pour ajouter un ami
+    match /pseudos/{p} {
+      allow get: if true;
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me();
+    }
+
+    // profils : lisibles par les utilisateurs connectés, créés une seule fois par leur propriétaire
+    match /users/{uid} {
+      allow read: if signed();
+      allow create: if signed() && uid == me()
+        && request.resource.data.keys().hasOnly(['pseudo', 'pseudoLower', 'createdAt'])
+        && text(request.resource.data.pseudo, 3, 20)
+        && request.resource.data.createdAt == request.time;
+
+      // inventaire : privé
+      match /inventory/{wordId} {
+        allow read, write: if signed() && uid == me();
+      }
+    }
+
+    // amitiés : un document par paire d'amis, identifiant « uidA_uidB » dans l'ordre alphabétique
+    match /friendships/{id} {
+      allow get: if signed() && (resource == null || me() in resource.data.members);
+      allow list: if signed() && me() in resource.data.members;
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['members', 'createdAt'])
+        && request.resource.data.members.size() == 2
+        && me() in request.resource.data.members
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && id == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      allow delete: if signed() && me() in resource.data.members;
+    }
+
+    // mots partagés
+    match /words/{id} {
+      allow read: if signed() && (resource.data.author == me() || me() in resource.data.recipients);
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['author', 'authorPseudo', 'word', 'def', 'source', 'recipients', 'learners', 'createdAt'])
+        && request.resource.data.author == me()
+        && text(request.resource.data.word, 1, 40)
+        && text(request.resource.data.def, 1, 300)
+        && text(request.resource.data.source, 0, 80)
+        && request.resource.data.recipients is list
+        && request.resource.data.recipients.size() >= 1 && request.resource.data.recipients.size() <= 200
+        && request.resource.data.learners.size() == 0
+        && request.resource.data.createdAt == request.time;
+      // un destinataire peut seulement s'ajouter (ou se retirer) de la liste de ceux qui ont appris le mot
+      allow update: if signed() && me() in resource.data.recipients
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['learners'])
+        && request.resource.data.learners.diff(resource.data.learners).affectedKeys().hasOnly([me()]);
+      allow delete: if signed() && resource.data.author == me();
+
+      // commentaires : visibles par l'auteur du mot et ses destinataires
+      match /comments/{c} {
+        function word() { return get(/databases/$(db)/documents/words/$(id)).data; }
+        function inWord() { return word().author == me() || me() in word().recipients; }
+        allow read: if signed() && inWord();
+        allow create: if signed() && inWord()
+          && request.resource.data.keys().hasOnly(['uid', 'pseudo', 'text', 'at'])
+          && request.resource.data.uid == me()
+          && text(request.resource.data.text, 1, 300)
+          && request.resource.data.at == request.time;
+        allow delete: if signed() && resource.data.uid == me();
+      }
+    }
+  }
+}
