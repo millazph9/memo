@@ -13,7 +13,11 @@ Tant que Firebase n'est pas branché, l'appli marche en **mode démo** : tout re
 
 ---
 
-## 1. Créer la base de données Firebase (gratuit, environ 10 minutes)
+## 1. Base de données Firebase
+
+**Déjà fait** : le projet Firebase `memo` (identifiant `memo-d02cb`) est créé et configuré, avec la connexion activée, la base Firestore à Paris, les règles de sécurité publiées et le domaine `millazph9.github.io` autorisé. Sa configuration est déjà dans `firebase-config.js`. Les étapes ci-dessous servent seulement si tu dois tout refaire un jour.
+
+### Refaire la configuration (environ 10 minutes)
 
 1. Va sur **console.firebase.google.com** et connecte-toi avec ton compte Google.
 2. **Créer un projet** → nom : `memo` → tu peux désactiver Google Analytics (inutile ici) → **Créer le projet**.

@@ -1,6 +1,6 @@
 // Garde l'appli en mémoire pour qu'elle s'ouvre même sans réseau.
 // La page est d'abord demandée au réseau : une nouvelle version s'affiche dès qu'il y a internet.
-const CACHE = 'memo-v1';
+const CACHE = 'memo-v2';
 const FILES = ['./', './index.html', './manifest.json', './firebase.js', './data.js', './firebase-config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
